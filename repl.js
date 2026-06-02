@@ -2,31 +2,36 @@
 // Lenguaje: DaniFernandez (.df)
 // Autor: Daniel Fernandez
 //
-// REPL (Read-Eval-Print Loop) del lexer.
-// Lee una linea de codigo, la tokeniza y muestra los tokens producidos.
-// Los errores lexicos se reportan separados de los tokens validos.
-// Para salir escribir: salir()
+// REPL (Read-Eval-Print Loop) del interprete completo.
+// Modos disponibles:
+//   eval   (por defecto) - evalua el codigo y muestra el resultado
+//   lexer  - muestra los tokens generados
+//   parser - muestra los errores de parseo si los hay
+// Para salir: salir()
+// Para cambiar de modo: modo()
 
 const readline = require('readline');
-const { Lexer }            = require('./src/lexer');
-const { Token, TokenType } = require('./src/tokens');
+const { Lexer }       = require('./src/lexer');
+const { Parser }      = require('./src/parser');
+const { evaluate }    = require('./src/evaluator');
+const { Environment } = require('./src/environment');
+const { TokenType }   = require('./src/tokens');
+const { ObjectType, NULL_OBJ, DFError } = require('./src/object_system');
 
-// Tokens que representan errores lexicos
 const ERROR_TYPES = new Set([
     TokenType.ILLEGAL,
     TokenType.ILLEGAL_RESERVED,
 ]);
 
-// Mensajes descriptivos para cada tipo de error lexico
 function errorMessage(tok) {
-    if (tok.tokenType === TokenType.ILLEGAL) {
+    if (tok.tokenType === TokenType.ILLEGAL)
         return `[ERROR LEXICO]    Caracter no reconocido: '${tok.literal}'`;
-    }
-    if (tok.tokenType === TokenType.ILLEGAL_RESERVED) {
-        return `[ERROR RESERVADO] Identificador bloqueado: '${tok.literal}' no esta soportado en DaniFernandez`;
-    }
+    if (tok.tokenType === TokenType.ILLEGAL_RESERVED)
+        return `[ERROR RESERVADO] '${tok.literal}' no esta soportado en DaniFernandez`;
     return `[ERROR] ${tok.literal}`;
 }
+
+const MODES = ['eval', 'lexer', 'parser'];
 
 function startRepl() {
     const rl = readline.createInterface({
@@ -36,52 +41,85 @@ function startRepl() {
     });
 
     console.log('------------------------------------------------');
-    console.log('  DaniFernandez (.df) - Lexer REPL');
+    console.log('  DaniFernandez (.df) - Interprete REPL');
     console.log('  Autor: Daniel Fernandez');
     console.log('------------------------------------------------');
-    console.log('  Ingresa codigo y veras los tokens generados.');
-    console.log('  Para salir: salir()');
+    console.log('  Comandos: salir() | modo()');
+    console.log('  Modo actual: eval');
     console.log('------------------------------------------------\n');
+
+    let currentMode = 'eval';
+    const globalEnv = new Environment();
 
     rl.prompt();
 
     rl.on('line', (source) => {
-        if (source.trim() === 'salir()') {
+        source = source.trim();
+        if (!source) { rl.prompt(); return; }
+
+        if (source === 'salir()') {
             console.log('Saliendo...');
             rl.close();
             return;
         }
 
-        if (source.trim() === '') {
+        if (source === 'modo()') {
+            const idx = MODES.indexOf(currentMode);
+            currentMode = MODES[(idx + 1) % MODES.length];
+            console.log(`Modo: ${currentMode}\n`);
             rl.prompt();
             return;
         }
 
-        const lexer  = new Lexer(source);
-        const tokens = [];
-        const errors = [];
-
-        // recolectar todos los tokens antes de imprimir
-        let tok;
-        while ((tok = lexer.nextToken()).tokenType !== TokenType.EOF) {
-            if (ERROR_TYPES.has(tok.tokenType)) {
-                errors.push(tok);
-            } else {
-                tokens.push(tok);
+        if (currentMode === 'lexer') {
+            const lexer  = new Lexer(source);
+            const tokens = [];
+            const errors = [];
+            let tok;
+            while ((tok = lexer.nextToken()).tokenType !== TokenType.EOF) {
+                if (ERROR_TYPES.has(tok.tokenType)) errors.push(tok);
+                else tokens.push(tok);
             }
-        }
+            if (tokens.length) {
+                console.log('Tokens:');
+                tokens.forEach(t => console.log('  ' + t.toString()));
+            }
+            if (errors.length) {
+                console.log('Errores lexicos:');
+                errors.forEach(t => console.log('  ' + errorMessage(t)));
+            }
 
-        // imprimir tokens validos
-        if (tokens.length > 0) {
-            console.log('Tokens:');
-            tokens.forEach(t => console.log('  ' + t.toString()));
-        }
+        } else if (currentMode === 'parser') {
+            const lexer   = new Lexer(source);
+            const parser  = new Parser(lexer);
+            parser.parseProgram();
+            if (parser.errors.length) {
+                console.log('Errores de parseo:');
+                parser.errors.forEach(e => console.log('  ' + e));
+            } else {
+                console.log('Parseo OK, sin errores.');
+            }
 
-        // imprimir errores lexicos de forma destacada
-        if (errors.length > 0) {
-            console.log('');
-            console.log('Errores lexicos:');
-            errors.forEach(t => console.log('  ' + errorMessage(t)));
+        } else {
+            // modo eval - interprete completo
+            const lexer   = new Lexer(source);
+            const parser  = new Parser(lexer);
+            const program = parser.parseProgram();
+
+            if (parser.errors.length) {
+                console.log('Errores de parseo:');
+                parser.errors.forEach(e => console.log('  ' + e));
+                rl.prompt();
+                return;
+            }
+
+            const result = evaluate(program, globalEnv);
+
+            if (result && result instanceof DFError) {
+                console.log(result.inspect());
+            } else if (result && result !== NULL_OBJ && result.type !== ObjectType.NULL) {
+                console.log(result.inspect());
+            }
         }
 
         console.log('');

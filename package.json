@@ -1,0 +1,19 @@
+{
+    "name": "interpretedf",
+    "version": "1.0.0",
+    "description": "Interprete del lenguaje DaniFernandez (.df) - Daniel Fernandez",
+    "main": "repl.js",
+    "scripts": {
+        "start": "node repl.js",
+        "test": "jest --verbose"
+    },
+    "author": "Daniel Fernandez",
+    "license": "MIT",
+    "devDependencies": {
+        "jest": "^29.0.0"
+    },
+    "jest": {
+        "testEnvironment": "node",
+        "testMatch": ["**/test/**/*.test.js"]
+    }
+}

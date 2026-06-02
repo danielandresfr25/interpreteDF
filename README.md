@@ -1,31 +1,36 @@
-# interpreteDF
+# interpreteDF — Rama: parser
 
-Interprete del lenguaje DaniFernandez (.df).  
+Lenguaje: DaniFernandez (.df)
 Autor: Daniel Fernandez
+
+Esta rama contiene las dos primeras etapas del interprete:
+el analizador lexico (Lexer) y el analizador sintactico (Parser).
 
 ---
 
-## Estructura del proyecto
+## Estructura
 
 ```
 interpreteDF/
 ├── src/
-│   ├── tokens.js       - tipos de tokens y clase Token
-│   └── lexer.js        - analizador lexico
+│   ├── tokens.js   - tipos de tokens y clase Token
+│   ├── lexer.js    - analizador lexico
+│   ├── ast.js      - nodos del arbol sintactico abstracto
+│   └── parser.js   - analizador sintactico (Pratt Parsing)
 ├── test/
-│   └── lexer.test.js   - tests del lexer (Jest)
-├── repl.js             - REPL interactivo
+│   ├── lexer.test.js   - tests del lexer (79 tests)
+│   └── parser.test.js  - tests del parser
+├── repl.js         - REPL interactivo (modos: parser, lexer)
 └── package.json
 ```
 
-## Ramas
+## Ramas del proyecto
 
-| Rama       | Contenido                        |
-|------------|----------------------------------|
-| main       | version estable / entregas       |
-| lexer      | analizador lexico                |
-| parser     | analizador sintactico (pendiente)|
-| evaluador  | evaluador / interprete (pendiente)|
+| Rama      | Contenido                              |
+|-----------|----------------------------------------|
+| lexer     | analizador lexico                      |
+| parser    | lexer + analizador sintactico (esta)   |
+| evaluador | interprete completo                    |
 
 ## Instalacion
 
@@ -45,26 +50,40 @@ Correr tests:
 npm test
 ```
 
-## Tokens del lenguaje
+## Flujo del Parser
 
-| Categoria          | Tokens                                              |
-|--------------------|-----------------------------------------------------|
-| Aritmeticos        | `+` `-` `*` `/` `%` `^`                           |
-| Comparacion        | `==` `!=` `<` `<=` `>` `>=`                       |
-| Logicos            | `and` `or` `!`                                     |
-| Asignacion         | `=`                                                 |
-| Delimitadores      | `,` `;` `(` `)` `{` `}`                           |
-| Literales          | enteros, flotantes, strings, `true`, `false`       |
-| Keywords           | `let` `function` `return` `if` `elseif` `else` `while` `for` `break` `continue` `print` |
-| Comentarios        | `// comentario` (ignorados por el lexer)           |
-| Bloqueados         | `fib` (ILLEGAL_RESERVED - no soportado)            |
+```
+Codigo fuente
+    |
+    v
+Lexer (tokens.js + lexer.js)
+    |
+    v
+Parser (parser.js)  <-- esta etapa
+    |
+    v
+AST (ast.js)
+```
 
-## Escape sequences en strings
+## Nodos del AST
 
-| Secuencia | Resultado           |
-|-----------|---------------------|
-| `\"`      | comilla doble       |
-| `\\`      | barra invertida     |
-| `\n`      | salto de linea      |
-| `\t`      | tabulacion          |
-| `\r`      | retorno de carro    |
+| Nodo               | Descripcion                        |
+|--------------------|------------------------------------|
+| Program            | raiz del arbol                     |
+| LetStatement       | let x = expr;                      |
+| ReturnStatement    | return expr;                       |
+| PrintStatement     | print(expr);                       |
+| WhileStatement     | while (cond) { }                   |
+| ForStatement       | for (init; cond; update) { }       |
+| BreakStatement     | break;                             |
+| ContinueStatement  | continue;                          |
+| IfExpression       | if / elseif / else                 |
+| FunctionLiteral    | function(params) { }               |
+| CallExpression     | funcion(args)                      |
+| InfixExpression    | left OP right                      |
+| PrefixExpression   | OP expr                            |
+| Identifier         | nombre de variable                 |
+| IntegerLiteral     | 42                                 |
+| FloatLiteral       | 3.14                               |
+| StringLiteral      | "hola"                             |
+| BooleanLiteral     | true / false                       |
